@@ -1,0 +1,365 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Motion View Business CRM Pro</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <style>
+        :root {
+            --mv-green: #2ecc71;
+            --mv-yellow: #f1c40f;
+            --mv-red: #e74c3c;
+            --mv-dark: #2c3e50;
+            --mv-gold: #FFD700;
+            --bg: #f4f7f6;
+        }
+
+        body { font-family: 'Segoe UI', Tahoma, sans-serif; background: var(--bg); margin: 0; padding-bottom: 50px; }
+        header { background: var(--mv-dark); color: white; padding: 15px; text-align: center; border-bottom: 4px solid var(--mv-gold); position: sticky; top: 0; z-index: 1000; }
+        .container { padding: 15px; max-width: 1000px; margin: auto; }
+
+        /* Top Controls */
+        .top-ctrl { display: flex; justify-content: space-between; align-items: center; margin-bottom: 20px; }
+        .btn-lang { background: var(--mv-gold); color: black; border: none; padding: 10px 20px; border-radius: 25px; font-weight: bold; cursor: pointer; }
+
+        /* Cards Style */
+        .card { background: white; padding: 25px; border-radius: 20px; box-shadow: 0 10px 30px rgba(0,0,0,0.05); margin-bottom: 25px; }
+        h3 { margin-top: 0; border-bottom: 2px solid #eee; padding-bottom: 10px; color: var(--mv-dark); }
+        
+        .grid-input { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; }
+        @media (max-width: 600px) { .grid-input { grid-template-columns: 1fr; } }
+
+        label { display: block; font-size: 13px; font-weight: bold; margin-bottom: 5px; color: #555; }
+        input, select, textarea { width: 100%; padding: 12px; margin-bottom: 15px; border: 1px solid #ddd; border-radius: 12px; font-size: 15px; background: #fafafa; box-sizing: border-box; }
+        
+        .btn-save { background: var(--mv-dark); color: var(--mv-gold); width: 100%; padding: 18px; border: none; border-radius: 15px; font-size: 18px; font-weight: bold; cursor: pointer; transition: 0.3s; }
+        .btn-save:hover { background: #000; }
+
+        /* Analytics Section */
+        .analytics-grid { display: grid; grid-template-columns: 1fr 1.5fr; gap: 20px; margin-bottom: 30px; }
+        @media (max-width: 768px) { .analytics-grid { grid-template-columns: 1fr; } }
+        .chart-container { background: white; padding: 20px; border-radius: 20px; height: 300px; display: flex; align-items: center; justify-content: center; position: relative; }
+
+        /* Report List */
+        .report-item { background: white; padding: 15px; border-radius: 15px; margin-bottom: 12px; border-left: 8px solid #ccc; display: flex; justify-content: space-between; align-items: center; cursor: pointer; transition: 0.2s; }
+        .report-item.green { border-left-color: var(--mv-green); }
+        .report-item.yellow { border-left-color: var(--mv-yellow); }
+        .report-item.red { border-left-color: var(--mv-red); }
+        .report-item:active { transform: scale(0.98); }
+
+        /* Modal View */
+        .modal { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background: white; z-index: 2000; display: none; overflow-y: auto; }
+        .modal-header { background: var(--mv-dark); color: white; padding: 20px; display: flex; justify-content: space-between; align-items: center; position: sticky; top: 0; }
+        .modal-body { padding: 20px; }
+        .info-box { background: #f9f9f9; padding: 15px; border-radius: 15px; margin-bottom: 15px; border: 1px solid #eee; }
+        .info-label { font-size: 11px; color: #888; font-weight: bold; text-transform: uppercase; }
+        .info-val { font-size: 16px; margin-top: 5px; color: #222; }
+
+        /* Export Button */
+        .btn-export { background: #27ae60; color: white; border: none; padding: 12px 25px; border-radius: 12px; font-weight: bold; cursor: pointer; margin-bottom: 15px; }
+
+        /* Notification Toast */
+        #toast { position: fixed; bottom: 30px; left: 50%; transform: translateX(-50%); background: #333; color: white; padding: 15px 30px; border-radius: 50px; display: none; z-index: 3000; }
+    </style>
+</head>
+<body>
+
+<header>
+    <h1 id="txt-app-title">Motion View CRM Pro</h1>
+    <p id="txt-app-sub">Advanced Corporate Reporting System</p>
+</header>
+
+<div id="toast"></div>
+
+<div class="container">
+    <div class="top-ctrl">
+        <button class="btn-lang" onclick="toggleLang()" id="btn-lang">English</button>
+        <button class="btn-export" onclick="exportToExcel()" id="btn-export">Export to Excel (.xlsx)</button>
+    </div>
+
+    <!-- Analytics Section -->
+    <div class="analytics-grid">
+        <div class="chart-container">
+            <canvas id="pieChart"></canvas>
+        </div>
+        <div class="chart-container">
+            <canvas id="barChart"></canvas>
+        </div>
+    </div>
+
+    <!-- Entry Form -->
+    <div class="card">
+        <h3 id="txt-form-title">নতুন ভিজিট রিপোর্ট (New Visit Report)</h3>
+        
+        <div class="grid-input">
+            <div>
+                <label id="lbl-cname">Client Name</label>
+                <input type="text" id="cName" placeholder="কোম্পানির নাম">
+                
+                <label id="lbl-cperson">Contact Person & Designation</label>
+                <input type="text" id="pName" placeholder="নাম ও পদবী">
+                
+                <label id="lbl-phone">Phone & Email</label>
+                <input type="text" id="pContact" placeholder="নম্বর / ইমেইল">
+                
+                <label id="lbl-date">Visit Date & Time</label>
+                <input type="datetime-local" id="vDate">
+            </div>
+            <div>
+                <label id="lbl-sol">Proposed Solution/Model</label>
+                <input type="text" id="pSol" placeholder="প্রস্তাবিত মডেল">
+                
+                <label id="lbl-comp">Competitor Info</label>
+                <input type="text" id="pComp" placeholder="প্রতিযোগী কোম্পানি">
+                
+                <label id="lbl-budget">Budget/Price Discussion</label>
+                <input type="text" id="pBudget" placeholder="বাজেট আলোচনা">
+            </div>
+        </div>
+
+        <div class="grid-input">
+            <div>
+                <label id="lbl-temp">Lead Temperature (Color)</label>
+                <select id="vTemp">
+                    <option value="green">Hot (Green) - দ্রুত অর্ডার</option>
+                    <option value="yellow">Warm (Yellow) - আলোচনা চলছে</option>
+                    <option value="red">Cold (Red) - বর্তমানে আগ্রহী নয়</option>
+                </select>
+                
+                <label id="lbl-pay">Payment Terms</label>
+                <select id="vPay">
+                    <option value="Cash">Cash</option>
+                    <option value="15 Days Credit">15 Days Credit</option>
+                    <option value="30 Days Credit">30 Days Credit</option>
+                    <option value="Advance">Advance</option>
+                </select>
+            </div>
+            <div>
+                <label id="lbl-next">Next Action</label>
+                <select id="vNext">
+                    <option value="Send Quotation">Send Quotation</option>
+                    <option value="Sample Delivery">Sample Delivery</option>
+                    <option value="Follow-up Meeting">Follow-up Meeting</option>
+                    <option value="Closing">Final Closing</option>
+                </select>
+                
+                <label id="lbl-follow">Follow-up Date</label>
+                <input type="date" id="vFollow">
+            </div>
+        </div>
+
+        <label id="lbl-feed">Client Feedback</label>
+        <textarea id="vFeed" rows="2" placeholder="ক্লায়েন্টের সরাসরি মন্তব্য..."></textarea>
+        
+        <label id="lbl-remarks">Special Remarks</label>
+        <textarea id="vRemarks" rows="2" placeholder="আপনার ব্যক্তিগত পর্যবেক্ষণ..."></textarea>
+
+        <button class="btn-save" onclick="saveVisit()" id="btn-save">রিপোর্ট সেভ করুন (Save Report)</button>
+    </div>
+
+    <!-- List View -->
+    <div id="reportList"></div>
+</div>
+
+<!-- Modal Full View -->
+<div class="modal" id="modalView">
+    <div class="modal-header">
+        <h2 id="mTitle">Report Detail</h2>
+        <span onclick="closeModal()" style="font-size:35px; cursor:pointer;">&times;</span>
+    </div>
+    <div class="modal-body" id="modalBody"></div>
+</div>
+
+<script>
+    let db = JSON.parse(localStorage.getItem('mv_pro_crm_db')) || [];
+    let isBangla = true;
+    let pieChart, barChart;
+
+    const lang = {
+        bn: {
+            title: "মোশন ভিউ সিআরএম প্রো",
+            sub: "করপোরেট রিপোর্টিং সিস্টেম",
+            save: "রিপোর্ট সেভ করুন",
+            export: "এক্সেল এক্সপোর্ট (.xlsx)",
+            form: "নতুন ভিজিট রিপোর্ট",
+            success: "সফলভাবে সেভ হয়েছে!",
+            remind: "ফলো-আপ রিমাইন্ডার: আজ ভিজিট আছে -"
+        },
+        en: {
+            title: "Motion View CRM Pro",
+            sub: "Corporate Reporting System",
+            save: "Save Report",
+            export: "Export to Excel",
+            form: "New Visit Entry",
+            success: "Data Saved Successfully!",
+            remind: "Reminder: Follow-up today with -"
+        }
+    };
+
+    // Initialize Page
+    function init() {
+        checkReminders();
+        render();
+        updateCharts();
+    }
+
+    function toggleLang() {
+        isBangla = !isBangla;
+        const l = isBangla ? 'bn' : 'en';
+        document.getElementById('txt-app-title').innerText = lang[l].title;
+        document.getElementById('txt-app-sub').innerText = lang[l].sub;
+        document.getElementById('btn-save').innerText = lang[l].save;
+        document.getElementById('btn-export').innerText = lang[l].export;
+        document.getElementById('btn-lang').innerText = isBangla ? "English" : "বাংলা";
+    }
+
+    function saveVisit() {
+        const company = document.getElementById('cName').value;
+        if(!company) return alert("Please enter Company Name");
+
+        const visit = {
+            id: Date.now(),
+            company,
+            person: document.getElementById('pName').value,
+            contact: document.getElementById('pContact').value,
+            date: document.getElementById('vDate').value,
+            solution: document.getElementById('pSol').value,
+            competitor: document.getElementById('pComp').value,
+            budget: document.getElementById('pBudget').value,
+            temp: document.getElementById('vTemp').value,
+            payment: document.getElementById('vPay').value,
+            next: document.getElementById('vNext').value,
+            follow: document.getElementById('vFollow').value,
+            feedback: document.getElementById('vFeed').value,
+            remarks: document.getElementById('vRemarks').value
+        };
+
+        db.push(visit);
+        localStorage.setItem('mv_pro_crm_db', JSON.stringify(db));
+        showToast(isBangla ? lang.bn.success : lang.en.success);
+        resetForm();
+        render();
+        updateCharts();
+    }
+
+    function render() {
+        const list = document.getElementById('reportList');
+        list.innerHTML = '';
+        db.slice().reverse().forEach(v => {
+            const div = document.createElement('div');
+            div.className = `report-item ${v.temp}`;
+            div.onclick = () => openFullView(v.id);
+            div.innerHTML = `
+                <div>
+                    <b style="font-size:17px;">${v.company}</b><br>
+                    <small style="color:#666;">📅 Date: ${v.date.split('T')[0]} | Next: ${v.follow || 'N/A'}</small>
+                </div>
+                <div style="font-weight:bold; color:var(--mv-dark)">❯</div>
+            `;
+            list.appendChild(div);
+        });
+    }
+
+    function openFullView(id) {
+        const v = db.find(x => x.id === id);
+        const body = document.getElementById('modalBody');
+        body.innerHTML = `
+            <div class="info-box"><div class="info-label">Client</div><div class="info-val">${v.company}</div></div>
+            <div class="info-box"><div class="info-label">Contact Person</div><div class="info-val">${v.person} (${v.contact})</div></div>
+            <div class="info-box"><div class="info-label">Proposed Solution</div><div class="info-val">${v.solution}</div></div>
+            <div class="info-box"><div class="info-label">Status (Temp)</div><div class="info-val" style="color:var(--mv-${v.temp}); font-weight:bold;">${v.temp.toUpperCase()}</div></div>
+            <div class="info-box"><div class="info-label">Payment Terms</div><div class="info-val">${v.payment}</div></div>
+            <div class="info-box"><div class="info-label">Feedback</div><div class="info-val">${v.feedback}</div></div>
+            <div class="info-box" style="border-left: 5px solid var(--mv-red);"><div class="info-label">Next Action</div><div class="info-val">${v.next} (Date: ${v.follow})</div></div>
+            <button onclick="deleteEntry(${v.id})" style="background:red; color:white; border:none; padding:15px; width:100%; border-radius:10px; font-weight:bold;">DELETE REPORT</button>
+        `;
+        document.getElementById('modalView').style.display = 'block';
+    }
+
+    function closeModal() { document.getElementById('modalView').style.display = 'none'; }
+
+    function deleteEntry(id) {
+        if(confirm("Are you sure?")) {
+            db = db.filter(x => x.id !== id);
+            localStorage.setItem('mv_pro_crm_db', JSON.stringify(db));
+            closeModal();
+            render();
+            updateCharts();
+        }
+    }
+
+    function updateCharts() {
+        const hot = db.filter(v => v.temp === 'green').length;
+        const warm = db.filter(v => v.temp === 'yellow').length;
+        const cold = db.filter(v => v.temp === 'red').length;
+
+        // Pie Chart
+        if(pieChart) pieChart.destroy();
+        pieChart = new Chart(document.getElementById('pieChart'), {
+            type: 'pie',
+            data: {
+                labels: ['Hot', 'Warm', 'Cold'],
+                datasets: [{ data: [hot, warm, cold], backgroundColor: ['#2ecc71', '#f1c40f', '#e74c3c'] }]
+            },
+            options: { plugins: { title: { display: true, text: 'Lead Distribution' } } }
+        });
+
+        // Bar Chart (Visit counts per day)
+        const dateCounts = db.reduce((acc, v) => {
+            const d = v.date.split('T')[0];
+            acc[d] = (acc[d] || 0) + 1;
+            return acc;
+        }, {});
+        const labels = Object.keys(dateCounts).sort().slice(-7);
+        const data = labels.map(l => dateCounts[l]);
+
+        if(barChart) barChart.destroy();
+        barChart = new Chart(document.getElementById('barChart'), {
+            type: 'bar',
+            data: {
+                labels: labels,
+                datasets: [{ label: 'Visits', data: data, backgroundColor: '#2c3e50' }]
+            },
+            options: { plugins: { title: { display: true, text: 'Daily Visit Activity' } } }
+        });
+    }
+
+    function exportToExcel() {
+        const worksheet = XLSX.utils.json_to_sheet(db);
+        const workbook = XLSX.utils.book_new();
+        XLSX.utils.book_append_sheet(workbook, worksheet, "Visits");
+        XLSX.writeFile(workbook, "MotionView_Full_Report.xlsx");
+    }
+
+    function showToast(msg) {
+        const t = document.getElementById('toast');
+        t.innerText = msg;
+        t.style.display = 'block';
+        setTimeout(() => t.style.display = 'none', 3000);
+    }
+
+    function checkReminders() {
+        const today = new Date().toISOString().split('T')[0];
+        const reminders = db.filter(v => v.follow === today);
+        if(reminders.length > 0) {
+            alert((isBangla ? lang.bn.remind : lang.en.remind) + " " + reminders.map(r => r.company).join(', '));
+        }
+    }
+
+    function resetForm() {
+        document.getElementById('cName').value = '';
+        document.getElementById('pName').value = '';
+        document.getElementById('pContact').value = '';
+        document.getElementById('pSol').value = '';
+        document.getElementById('pComp').value = '';
+        document.getElementById('pBudget').value = '';
+        document.getElementById('vFeed').value = '';
+        document.getElementById('vRemarks').value = '';
+    }
+
+    init();
+</script>
+</body>
+</html>
